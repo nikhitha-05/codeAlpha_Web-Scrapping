@@ -1,0 +1,112 @@
+import requests
+from bs4 import BeautifulSoup
+import pandas as pd
+import time
+
+# =====================================
+# CONFIGURATION
+# =====================================
+BASE_URL = "https://example.com/products?page={}"
+TOTAL_PAGES = 5
+OUTPUT_FILE = "dataset.csv"
+
+# =====================================
+# STORAGE
+# =====================================
+all_data = []
+
+# =====================================
+# SCRAPING LOOP
+# =====================================
+for page in range(1, TOTAL_PAGES + 1):
+
+    url = BASE_URL.format(page)
+    print(f"Scraping: {url}")
+
+    headers = {
+        "User-Agent": "Mozilla/5.0"
+    }
+
+    try:
+        response = requests.get(url, headers=headers, timeout=10)
+        response.raise_for_status()
+
+        soup = BeautifulSoup(response.text, "html.parser")
+
+        # Find all product containers
+        products = soup.find_all("div", class_="product")
+
+        for product in products:
+
+            try:
+                name = product.find("h2").get_text(strip=True)
+            except:
+                name = ""
+
+            try:
+                price = product.find("span", class_="price").get_text(strip=True)
+            except:
+                price = ""
+
+            try:
+                rating = product.find("span", class_="rating").get_text(strip=True)
+            except:
+                rating = ""
+
+            try:
+                category = product.find("span", class_="category").get_text(strip=True)
+            except:
+                category = ""
+
+            all_data.append({
+                "Name": name,
+                "Price": price,
+                "Rating": rating,
+                "Category": category
+            })
+
+        time.sleep(2)
+
+    except Exception as e:
+        print("Error:", e)
+
+# =====================================
+# CREATE DATAFRAME
+# =====================================
+df = pd.DataFrame(all_data)
+
+# =====================================
+# DATA CLEANING
+# =====================================
+df.drop_duplicates(inplace=True)
+
+df.replace("", pd.NA, inplace=True)
+
+# Remove rows where Name is missing
+df.dropna(subset=["Name"], inplace=True)
+
+# Clean price column
+if "Price" in df.columns:
+    df["Price"] = (
+        df["Price"]
+        .astype(str)
+        .str.replace("$", "", regex=False)
+        .str.replace(",", "", regex=False)
+    )
+
+# =====================================
+# SAVE DATASET
+# =====================================
+df.to_csv(OUTPUT_FILE, index=False, encoding="utf-8")
+
+print("\nScraping Complete!")
+print(f"Total Records: {len(df)}")
+print(f"Saved to: {OUTPUT_FILE}")
+
+print("\nPreview:")
+soup.find_all("div", class_="product")
+product.find("h2")
+product.find("span", class_="price")
+product.find("span", class_="rating")
+product.find("span", class_="category")
+print(df.head())
